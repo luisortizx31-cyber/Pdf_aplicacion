@@ -1,0 +1,8 @@
+{
+  "appId": "pe.nexora.pdf",
+  "appName": "Nexora PDF",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
