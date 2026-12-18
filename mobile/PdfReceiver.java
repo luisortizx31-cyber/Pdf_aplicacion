@@ -1,5 +1,9 @@
 package pe.nexora.pdf;
 import android.net.Uri;
+import android.content.Intent;
+import android.app.Activity;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
 import android.util.Base64;
@@ -27,5 +31,27 @@ public class PdfReceiver extends Plugin {
      }
     }catch(Exception e){call.reject(e.getMessage(),e);}
    }).start();
+ }
+
+ @PluginMethod public void openUpdate(PluginCall call){
+  try{
+   Uri u=Uri.parse(call.getString("url",""));
+   if(!"https".equals(u.getScheme())||!"github.com".equals(u.getHost())||u.getPath()==null||!u.getPath().startsWith("/luisortizx31-cyber/Pdf_aplicacion/releases/download/"))throw new IOException("Enlace inválido");
+   getActivity().startActivity(new Intent(Intent.ACTION_VIEW,u));call.resolve();
+  }catch(Exception e){call.reject(e.getMessage(),e);}
+ }
+ @PluginMethod public void saveFile(PluginCall call){
+  String mime=call.getString("mime","application/pdf");
+  if(!mime.equals("application/pdf")&&!mime.equals("application/json")&&!mime.equals("text/plain")){call.reject("Tipo no permitido");return;}
+  Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType(mime);intent.putExtra(Intent.EXTRA_TITLE,call.getString("name","documento.pdf"));
+  startActivityForResult(call,intent,"savedFile");
+ }
+ @ActivityCallback private void savedFile(PluginCall call,ActivityResult result){
+  if(call==null)return;
+  if(result.getResultCode()!=Activity.RESULT_OK||result.getData()==null){call.resolve();return;}
+  try(OutputStream out=getContext().getContentResolver().openOutputStream(result.getData().getData())){
+   if(out==null)throw new IOException("No se pudo guardar");
+   out.write(Base64.decode(call.getString("base64",""),Base64.DEFAULT));call.resolve();
+  }catch(Exception e){call.reject(e.getMessage(),e);}
  }
 }
