@@ -1,0 +1,2 @@
+# Nexora PDF Android
+Capacitor 7, package pe.nexora.pdf. Receives PDF VIEW/SEND content URIs (up to 25 MB, local processing). Basic reader and PDF editing use bundled libraries; OCR needs internet. Debug APK for testing only. For permanent updates configure a private persistent release keystore and version codes; never commit signing keys. Web/PWA remains separate; documents are not migrated automatically. Test Android file picker, download/share and incoming intents on physical device.
