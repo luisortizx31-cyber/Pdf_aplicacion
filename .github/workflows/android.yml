@@ -8,7 +8,10 @@ on:
       - 'mobile/**'
       - '.github/workflows/android.yml'
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: nexora-android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -41,6 +44,34 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Sign permanent release
+        id: signed
+        working-directory: mobile/android
+        env:
+          KEYSTORE_B64: ${{ secrets.NEXORA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.NEXORA_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "Permanent signing secrets not configured. Debug APK only."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          KEY="$RUNNER_TEMP/nexora-release.jks"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEY"
+          ./gradlew assembleRelease --no-daemon
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/nexora-aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$KEY" --ks-key-alias nexora --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$RUNNER_TEMP/Nexora-PDF.apk" "$RUNNER_TEMP/nexora-aligned.apk"
+          "$TOOLS/apksigner" verify --verbose "$RUNNER_TEMP/Nexora-PDF.apk"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - name: Publish official update
+        if: steps.signed.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/Nexora-PDF.apk" --title "Nexora PDF Android $GITHUB_RUN_NUMBER" --notes "Actualización oficial de Nexora PDF." --target "$GITHUB_SHA" --latest
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
