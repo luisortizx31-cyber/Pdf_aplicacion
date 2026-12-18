@@ -24,8 +24,10 @@ jobs:
       - name: Verify preinstalled Android SDK
         run: |
           test -d "$ANDROID_HOME"
-          sdkmanager --list_installed
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -1)
+          test -x "$SDKMANAGER"
+          "$SDKMANAGER" --list_installed
+          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0'
       - name: Prepare Capacitor
         working-directory: mobile
         run: |
