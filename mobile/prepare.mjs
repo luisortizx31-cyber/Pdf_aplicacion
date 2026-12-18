@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
+const root=path.resolve('..');
+fs.mkdirSync('www',{recursive:true});
+for(const name of ['index.html','icon.svg','manifest.webmanifest'])fs.copyFileSync(path.join(root,name),path.join('www',name));
+fs.mkdirSync('www/vendor',{recursive:true});
+for(const name of ['pdf.min.mjs','pdf.worker.min.mjs'])fs.copyFileSync('node_modules/pdfjs-dist/build/'+name,'www/vendor/'+name);
+fs.copyFileSync('node_modules/pdf-lib/dist/pdf-lib.min.js','www/vendor/pdf-lib.min.js');
+let h=fs.readFileSync('www/index.html','utf8');
+h=h.replace('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs','./vendor/pdf.min.mjs').replace('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs','./vendor/pdf.worker.min.mjs').replace("import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm')","Promise.resolve(window.PDFLib)").replace('<script type="module">','<script src="./vendor/pdf-lib.min.js"></script><script type="module">');
+h=h.replace('</script></body>',`let nativeBusy=false;async function receiveNative(){if(nativeBusy)return;const plugin=window.Capacitor?.Plugins?.PdfReceiver;if(!plugin)return;nativeBusy=true;try{let x=await plugin.take();if(x.base64){let b=atob(x.base64),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);hideLibrary();await open(new File([a],x.name,{type:'application/pdf'}))}}catch(e){$('status').textContent=e.message}finally{nativeBusy=false}}window.addEventListener('nexora-native-pdf',receiveNative);document.addEventListener('visibilitychange',()=>{if(!document.hidden)receiveNative()});setInterval(receiveNative,1500);receiveNative();$('install').hidden=true;</script></body>`);
+fs.writeFileSync('www/index.html',h);
